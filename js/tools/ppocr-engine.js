@@ -1,8 +1,9 @@
 /**
  * PP-OCRv5 文字识别引擎（「图片文字识别」用）
- * PaddleOCR 的 PP-OCRv5 mobile 检测 + 识别模型（中英日、简繁体），由 onnxruntime-web 在浏览器里运行。
+ * PaddleOCR 的 PP-OCRv5 mobile 检测 + 识别模型，由 onnxruntime-web 在浏览器里运行。
+ * 识别模型按语言分：'ch' = 中文（简繁）、英文、日文（默认）；'ko' = 韩文（也认英文、数字）。
  * 模型放在本站 vendor/ppocr-v5/，第一次下载后存进浏览器 Cache Storage。
- * 用法：const engine = await PPOCR.getEngine(onProgress);
+ * 用法：const engine = await PPOCR.getEngine(onProgress, 'ch');
  *       const det = await PPOCR.detect(engine, canvas, opts);   // det.boxes: [{x,y,w,h}]
  *       const lines = PPOCR.groupLines(det.boxes.slice());     // [{y, parts:[{x,y,w,h}]}]
  *       const r = await PPOCR.recognize(engine, canvas, box);   // {text, score}
@@ -11,11 +12,17 @@
   const ORT_DIR = 'vendor/onnxruntime-web/';
   const OCR_DIR = 'vendor/ppocr-v5/';
   const CACHE_NAME = 'ppocr-v5-v1';
-  const FILES = [
-    { key: 'det', name: 'PP-OCRv5_mobile_det_infer.ort', bytes: 4896928 },
-    { key: 'rec', name: 'PP-OCRv5_mobile_rec_infer.onnx', bytes: 16559278 },
-    { key: 'dict', name: 'ppocrv5_dict.txt', bytes: 74014 }
-  ];
+  const DET = { key: 'det', name: 'PP-OCRv5_mobile_det_infer.ort', bytes: 4896928 };
+  const LANGS = {
+    ch: [
+      { key: 'rec', name: 'PP-OCRv5_mobile_rec_infer.onnx', bytes: 16559278 },
+      { key: 'dict', name: 'ppocrv5_dict.txt', bytes: 74014 }
+    ],
+    ko: [
+      { key: 'rec', name: 'korean_PP-OCRv5_rec_mobile.onnx', bytes: 13488748 },
+      { key: 'dict', name: 'ppocrv5_korean_dict.txt', bytes: 47455 }
+    ]
+  };
   const DET_MAX_SIDE = 960;   // 检测模型输入的最长边（默认）
   const REC_H = 48;           // 识别模型输入高度
 
@@ -30,7 +37,7 @@
   }
 
   // 下载模型（存进 Cache Storage，第二次打开不用再下载）
-  async function fetchFiles(onProgress) {
+  async function fetchFiles(FILES, onProgress) {
     const cache = 'caches' in window ? await caches.open(CACHE_NAME).catch(() => null) : null;
     const total = FILES.reduce((a, f) => a + f.bytes, 0);
     const loaded = FILES.map(() => 0);
@@ -66,25 +73,43 @@
     return out;
   }
 
-  let enginePromise = null;
-  function getEngine(onProgress) {
-    if (!enginePromise) {
-      enginePromise = (async () => {
+  // 检测模型所有语言共用；识别模型按语言各自加载一次
+  let ortPromise = null;
+  const enginePromises = {};
+  let detSession = null;
+  function loadOrt() {
+    if (!ortPromise) {
+      ortPromise = (async () => {
         if (!window.ort) await loadScript(ORT_DIR + 'ort.wasm.min.js');
         ort.env.wasm.wasmPaths = new URL(ORT_DIR, location.href).href;
         ort.env.wasm.numThreads = self.crossOriginIsolated
           ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
-        const files = await fetchFiles(onProgress);
+      })();
+      ortPromise.catch(() => { ortPromise = null; });
+    }
+    return ortPromise;
+  }
+  function getEngine(onProgress, lang) {
+    lang = LANGS[lang] ? lang : 'ch';
+    if (!enginePromises[lang]) {
+      enginePromises[lang] = (async () => {
+        await loadOrt();
+        const files = await fetchFiles(detSession ? LANGS[lang] : [DET, ...LANGS[lang]], onProgress || (() => {}));
         const opts = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
-        const det = await ort.InferenceSession.create(files.det, opts);
+        if (!detSession) detSession = await ort.InferenceSession.create(files.det, opts);
         const rec = await ort.InferenceSession.create(files.rec, opts);
         const lines = new TextDecoder().decode(files.dict).split('\n').map(s => s.replace(/\r$/, ''));
         if (lines.length && lines[lines.length - 1] === '') lines.pop();
-        return { det, rec, lines, chars: null };
+        return { det: detSession, rec, lines, chars: null, lang };
       })();
-      enginePromise.catch(() => { enginePromise = null; });
+      enginePromises[lang].catch(() => { delete enginePromises[lang]; });
     }
-    return enginePromise;
+    return enginePromises[lang];
+  }
+  // 某种语言第一次使用要下载的大小（MB）
+  function downloadMB(lang) {
+    const files = LANGS[lang] || LANGS.ch;
+    return Math.round(files.concat(detSession ? [] : [DET]).reduce((a, f) => a + f.bytes, 0) / 1048576);
   }
 
   // ---------------- 文字检测（DB） ----------------
@@ -221,5 +246,5 @@
     return { text: text.trim(), score: cnt ? sum / cnt : 0 };
   }
 
-  window.PPOCR = { getEngine, detect, groupLines, unionBox, recognize, MODEL_MB: 21 };
+  window.PPOCR = { getEngine, downloadMB, detect, groupLines, unionBox, recognize, MODEL_MB: 21 };
 })();
