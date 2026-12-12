@@ -1,11 +1,14 @@
-# mytoolsallaround2 · 常用功能集合 2
+# mytoolsallaround3 · 常用功能集合 3（文件处理 + 其他）
 
-在线访问：https://firemoon411.github.io/mytoolsallaround2/
+在线访问：https://firemoon411.github.io/mytoolsallaround3/
 
-从 [mytoolsallaround](https://github.com/firemoon411/mytoolsallaround) 拆分出来的文档与文字工具。纯静态页面（HTML + CSS + JavaScript），无需安装或构建，所有处理都在浏览器本地完成，文件不会上传。
+文档与文字工具（原来和图片工具放在同一个网站，后来拆分出来）。纯静态页面（HTML + CSS + JavaScript），无需安装或构建，所有处理都在浏览器本地完成，文件不会上传。
 
 - 本地使用：直接用浏览器打开 `index.html`（翻译、文字识别需要通过网址访问，本地双击打开时浏览器可能禁止加载模型）。
 - 在线访问：在仓库 Settings → Pages 中开启 GitHub Pages（分支选 `main`，目录选 `/ (root)`）。
+
+- 图片处理工具在 [mytoolsallaround1](https://github.com/firemoon411/mytoolsallaround1)（在线访问：https://firemoon411.github.io/mytoolsallaround1/）
+- 视频处理工具在 [mytoolsallaround2](https://github.com/firemoon411/mytoolsallaround2)（在线访问：https://firemoon411.github.io/mytoolsallaround2/）
 
 ### 目录结构
 
