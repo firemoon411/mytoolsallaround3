@@ -22,3 +22,9 @@
 @media (max-width: 800px) {
   .iocr .crop-compare { grid-template-columns: 1fr; }
 }
+.io-langbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; font-size: 14px; }
+.io-langbar select {
+  padding: 6px 10px; font: inherit; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--panel); color: var(--text); cursor: pointer;
+}
+.io-langbar .crop-hint { margin: 0; }

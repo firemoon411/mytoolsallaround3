@@ -1,6 +1,6 @@
 /**
  * 其他 → 图片文字识别（OCR）
- * 上传 / 拖入 / 粘贴一张图片 → 找出图里的文字并识别（中文、英文为主，也支持繁体、日文）→ 可编辑、复制、下载 TXT。
+ * 上传 / 拖入 / 粘贴一张图片 → 找出图里的文字并识别（中文简繁、英文、日文；选「韩文」时换用韩文识别模型）→ 可编辑、复制、下载 TXT。
  * 原图上用绿框标出每一行文字（把握不大的标成橙色），点框可在右边选中那一行。
  * 识别引擎在 js/tools/ppocr-engine.js（PP-OCRv5），图片不会上传。
  */
@@ -8,6 +8,7 @@
   const MAX_SIDE = 4000;        // 检测时缩放后的最长边上限
   const MAX_PIXELS = 4e6;       // 检测时的像素总数上限（太大会很慢）
   const MIN_SIDE = 960;         // 小图检测前放大到这个尺寸
+  const LANG_KEY = 'imageOcrLang';  // 记住上次选的识别语言
   const LOW_SCORE = 0.75;       // 低于它的行标橙色，提示可能认错
   const DROP_SCORE = 0.5;       // 低于它的当作杂物丢掉
 
@@ -47,11 +48,19 @@
   function render(container) {
     container.innerHTML = `
       <div class="crop-tool iocr">
+        <div class="io-langbar">
+          <label for="ioLang"><strong>识别语言</strong></label>
+          <select id="ioLang">
+            <option value="ch">中文 / 英文 / 日文</option>
+            <option value="ko">韩文（한국어）</option>
+          </select>
+          <span class="crop-hint" id="ioLangHint"></span>
+        </div>
         <label class="crop-drop" id="ioDrop">
           <input type="file" accept="image/*" id="ioFile" hidden>
           <div class="crop-drop-icon">🔤</div>
           <div><strong>点击选择图片</strong>，或把图片拖到这里，也可以直接 <strong>Ctrl+V 粘贴</strong>截图</div>
-          <div class="crop-hint">支持中文（简体、繁体）、英文、日文 · 图片只在你的浏览器里识别，不会上传</div>
+          <div class="crop-hint">支持中文（简体、繁体）、英文、日文、韩文 · 图片只在你的浏览器里识别，不会上传</div>
         </label>
 
         <div class="crop-work" id="ioWork" hidden>
@@ -96,7 +105,7 @@
               </div>
               <div class="crop-hint">
                 说明：文字识别不是 100% 准确，手写、艺术字、很小或很模糊的字容易认错，请对照原图检查。
-                第一次使用需要下载约 21 MB 的识别模型，之后会保存在浏览器里。
+                第一次使用需要下载约 21 MB 的识别模型（第一次选韩文时再下载约 13 MB），之后会保存在浏览器里。
               </div>
             </section>
           </div>
@@ -113,6 +122,21 @@
     let dirty = false;        // 用户改过文字后，框和文字的对应关系就不准了
     let jobId = 0;
     let active = -1;
+
+    // ---------- 识别语言 ----------
+    const langSel = $('ioLang');
+    const LANG_HINT = {
+      ch: '一张图里中文、英文、日文混排也能认',
+      ko: '韩文和英文、数字；不认中文和日文'
+    };
+    try { if (LANG_HINT[localStorage.getItem(LANG_KEY)]) langSel.value = localStorage.getItem(LANG_KEY); } catch (e) {}
+    const showLangHint = () => { $('ioLangHint').textContent = LANG_HINT[langSel.value]; };
+    showLangHint();
+    langSel.addEventListener('change', () => {
+      try { localStorage.setItem(LANG_KEY, langSel.value); } catch (e) {}
+      showLangHint();
+      if (img) run();
+    });
 
     // ---------- 载入图片 ----------
     function loadFile(f) {
@@ -190,7 +214,7 @@
       try {
         const engine = await PPOCR.getEngine(p => {
           if (id === jobId) { msg.textContent = `正在下载识别模型… ${Math.floor(p * 100)}%（只需下载一次）`; setProgress(p * 0.3); }
-        });
+        }, langSel.value);
         if (id !== jobId) return;
         msg.textContent = '正在查找文字位置…';
         setProgress(0.3);
@@ -199,7 +223,7 @@
         if (id !== jobId) return;
         const segs = PPOCR.groupLines(det.boxes.slice());
         const total = segs.reduce((a, s) => a + s.parts.length, 0);
-        let done = 0;
+        let done = 0, expect = 0, got = 0;   // 按框的宽高比估计的字数 / 实际认出的字数
         const out = [];
         for (const seg of segs) {
           const parts = [];
@@ -207,7 +231,8 @@
             const r = await PPOCR.recognize(engine, canvas, p);
             if (id !== jobId) return;
             done++;
-            if (r.text && r.score >= DROP_SCORE) parts.push({ ...p, text: r.text, score: r.score });
+            if (r.text && r.score >= DROP_SCORE) parts.push({ ...p, text: r.text, score: r.score }), got += r.text.replace(/\s/g, '').length;
+            expect += p.w / p.h;
             if (done % 4 === 0 || done === total) {
               setProgress(0.35 + 0.65 * done / total);
               msg.textContent = `正在识别文字… ${done} / ${total}`;
@@ -231,9 +256,14 @@
         setProgress(null);
         const secs = ((performance.now() - started) / 1000).toFixed(1);
         const low = rows.filter(r => r.score < LOW_SCORE).length;
+        // 找到了不少文字却大多认不出来，多半是选错了语言
+        const tip = expect >= 8 && got < expect * 0.3
+          ? (langSel.value === 'ch' ? ' 很多文字没认出来：如果图片是韩文，请把上面的「识别语言」改成韩文。'
+            : ' 很多文字没认出来：如果图片是中文或日文，请把上面的「识别语言」改成「中文 / 英文 / 日文」。')
+          : '';
         msg.textContent = rows.length
-          ? `完成，用时 ${secs} 秒，识别出 ${rows.length} 行文字${low ? `，其中 ${low} 行把握不大（橙框）` : ''}。`
-          : '没有找到文字。如果图片是横躺或倒着的，可以先旋转再识别。';
+          ? `完成，用时 ${secs} 秒，识别出 ${rows.length} 行文字${low ? `，其中 ${low} 行把握不大（橙框）` : ''}。${tip}`
+          : '没有找到文字。如果图片是横躺或倒着的，可以先旋转再识别。' + tip;
       } catch (err) {
         if (id !== jobId) return;
         console.error(err);
@@ -318,7 +348,7 @@
   MODULES.find(m => m.id === 'other').tools.push({
     id: 'image-ocr',
     name: '图片文字识别',
-    desc: '识别图片里的文字（中英文为主），在图上标出位置，可复制或下载成文本',
+    desc: '识别图片里的文字（中文、英文、日文、韩文），在图上标出位置，可复制或下载成文本',
     render
   });
 })();
