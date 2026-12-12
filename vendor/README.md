@@ -4,6 +4,7 @@
 
 | 目录 | 来源 | 许可 |
 | --- | --- | --- |
+| `pdf-lib/pdf-lib.min.js` | npm `pdf-lib@1.17.1` 的 `dist/pdf-lib.min.js`（去掉了末尾的 sourceMappingURL 注释）（「PDF 拆分」复制页面生成新 PDF 用） | MIT（见该目录 LICENSE.md） |
 | `onnxruntime-web/` | npm `onnxruntime-web@1.31.1` 的 `dist/ort.wasm.min.js`、`ort-wasm-simd-threaded.mjs/.wasm` | MIT |
 | `docx/docx-preview.min.js` | npm `docx-preview@0.4.1` 的 `dist/docx-preview.min.js`（「PDF 转 Word」预览结果用） | Apache-2.0 |
 | `docx/jszip.min.js` | npm `jszip@3.10.2` 的 `dist/jszip.min.js`（「PDF 转 Word」生成 .docx 用，也是 docx-preview 依赖） | MIT |

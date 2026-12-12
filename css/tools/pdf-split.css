@@ -1,0 +1,123 @@
+/* ---------- 文件处理 → PDF 拆分（上传区、按钮沿用 image-crop.css 的 crop-* 样式；本工具用 psp- 前缀） ---------- */
+.psp-name { font-weight: 600; word-break: break-all; }
+.psp-right { margin-left: auto; }
+.psp-status {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  font-size: 14px;
+}
+.psp-status.error { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+
+.psp-panel {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 14px;
+  background: var(--panel);
+}
+.psp-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.psp-row + .psp-row { margin-top: 10px; }
+.psp-inline-hint { margin-top: 0; }
+.psp-sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+.psp-input, .psp-num {
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 14px;
+  background: var(--panel);
+  color: var(--text);
+}
+.psp-input { width: 200px; }
+.psp-num { width: 64px; }
+.psp-msg { font-size: 13px; color: #15803d; margin-top: 8px; min-height: 1em; }
+.psp-msg:empty { display: none; }
+.psp-msg.error { color: #b91c1c; }
+.crop-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* 分段配色（6 种循环） */
+.psp-tool [data-seg="0"] { --seg: #2563eb; --seg-soft: #eff6ff; }
+.psp-tool [data-seg="1"] { --seg: #ea580c; --seg-soft: #fff7ed; }
+.psp-tool [data-seg="2"] { --seg: #16a34a; --seg-soft: #f0fdf4; }
+.psp-tool [data-seg="3"] { --seg: #9333ea; --seg-soft: #faf5ff; }
+.psp-tool [data-seg="4"] { --seg: #db2777; --seg-soft: #fdf2f8; }
+.psp-tool [data-seg="5"] { --seg: #0891b2; --seg-soft: #ecfeff; }
+
+/* 缩略图网格：每页一张卡片，卡片右边是剪刀按钮 */
+.psp-grid { display: flex; flex-wrap: wrap; gap: 14px 0; margin-bottom: 14px; }
+.psp-cell { display: flex; align-items: stretch; }
+.psp-page {
+  position: relative;
+  width: 150px;
+  padding: 8px 8px 4px;
+  border-radius: 8px;
+  background: var(--seg-soft, #f3f4f6);
+  border: 2px solid var(--seg, var(--border));
+}
+.psp-thumb {
+  height: 200px;
+  display: flex; align-items: center; justify-content: center;
+}
+.psp-thumb canvas { max-width: 100%; max-height: 100%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+.psp-loading { color: var(--muted); font-size: 13px; }
+.psp-pno { text-align: center; font-size: 13px; color: var(--muted); margin-top: 4px; }
+.psp-seg-tag {
+  position: absolute; top: -10px; left: 8px; z-index: 1;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--seg, var(--primary));
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.psp-cut {
+  width: 30px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  position: relative;
+  color: #9ca3af;
+  padding: 0;
+}
+.psp-cut::before {
+  content: '';
+  position: absolute; top: 8px; bottom: 8px; left: 50%;
+  border-left: 2px dashed transparent;
+}
+.psp-cut span {
+  position: relative;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  font-size: 14px;
+  line-height: 1;
+}
+.psp-cut:hover { color: #dc2626; }
+.psp-cut:hover::before { border-left-color: #fca5a5; }
+.psp-cut:hover span { border-color: #dc2626; }
+.psp-cut.on { color: #fff; }
+.psp-cut.on::before { border-left-color: #dc2626; }
+.psp-cut.on span { background: #dc2626; border-color: #dc2626; }
+
+/* 结果列表 */
+.psp-segs { list-style: none; margin: 10px 0 0; padding: 0; }
+.psp-seg {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+}
+.psp-seg label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.psp-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--seg); }
+.psp-seg-file { color: var(--muted); font-size: 13px; word-break: break-all; flex: 1; text-align: right; }
+
+@media (max-width: 640px) {
+  .psp-page { width: 120px; }
+  .psp-thumb { height: 160px; }
+  .psp-sep { display: none; }
+}

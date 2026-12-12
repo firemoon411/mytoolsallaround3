@@ -16,7 +16,7 @@ const MODULES = [
     id: 'file',
     name: '文件处理',
     icon: '📁',
-    desc: '文件格式转换，如 PDF 转 Word',
+    desc: '文件格式转换与处理，如 PDF 转 Word、PDF 拆分',
     tools: []
   },
   {
